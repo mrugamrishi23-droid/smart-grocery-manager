@@ -1,0 +1,6 @@
+'use client';
+import {useEffect,useState} from 'react'; import {api} from '@/lib/api';
+export default function Prices(){const [items,setItems]=useState<any[]>([]),[id,setId]=useState(''),[data,setData]=useState<any>(null);
+useEffect(()=>{api<any[]>('/inventory/items').then(setItems).catch(()=>{})},[]);
+useEffect(()=>{if(id)api<any>(`/prices/item/${id}/history`).then(setData).catch(()=>setData(null))},[id]);
+return <div className="space-y-5"><h1 className="text-3xl font-bold">Price history</h1><section className="card"><label className="mb-2 block text-sm font-semibold">Choose grocery item</label><select className="field max-w-md" value={id} onChange={e=>setId(e.target.value)}><option value="">Select item</option>{items.map(i=><option value={i.id} key={i.id}>{i.name}</option>)}</select>{data&&<><p className="my-4 text-lg font-bold">Trend: <span className="capitalize">{data.trend==='up'?'↑':data.trend==='down'?'↓':'→'} {data.trend}</span></p><div className="space-y-2">{data.history.map((p:any)=><div className="flex justify-between rounded-lg bg-slate-50 p-3" key={p.id}><span>{p.store||'Store not recorded'} · {new Date(p.recordedAt).toLocaleDateString()}</span><strong>₹{p.price.toFixed(2)}</strong></div>)}</div></>}</section></div>}

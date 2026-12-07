@@ -1,0 +1,75 @@
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-grocery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grocery_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-grocery}
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-grocery} -d ${POSTGRES_DB:-grocery}
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6381:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ingest:
+    build: ./apps/ingest
+    ports:
+      - "8003:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./apps/api
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://grocery:grocery_dev_password@db:5432/grocery?schema=public}
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      INGEST_URL: http://ingest:8000
+      PORT: 4000
+    ports:
+      - "4001:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ingest:
+        condition: service_healthy
+
+  web:
+    build: ./apps/web
+    environment:
+      NEXT_PUBLIC_API_URL: /api
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - "3005:3000"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
